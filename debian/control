@@ -35,7 +35,7 @@ Description: Derivative APT Repository Command Line Interface (CLI)
 Package: repository-dist-wizard
 Architecture: all
 Depends: pkexec,
-         python3-pyqt5,
+         python3-pyqt6,
          python3:any,
          qtwayland5,
          ${misc:Depends}
