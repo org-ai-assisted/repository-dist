@@ -37,7 +37,7 @@ Architecture: all
 Depends: pkexec,
          python3-pyqt6,
          python3:any,
-         qtwayland5,
+         qt6-wayland,
          ${misc:Depends}
 Description: Derivative APT Repository Graphical User Interface (GUI)
  This tool can always be used to enable either Derivative's stable, testers or

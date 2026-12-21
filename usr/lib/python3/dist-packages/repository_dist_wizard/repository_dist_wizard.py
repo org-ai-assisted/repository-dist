@@ -229,8 +229,19 @@ class RepositoryDistWizard(QWizard):
                 try:
                     exit_code = subprocess.call(command)
                 except OSError as e:
-                    self.finish_text.setText(f"<p>Error executing command: {html.escape(str(e))}</p>")
-                    return self.currentId() + 1
+                    ## Mirror the non-zero-exit handling below: restore the wait
+                    ## cursor, show the failure, stop re-running, and finish
+                    ## (return -1). Returning currentId()+1 pointed at a
+                    ## nonexistent page 3 and left the cursor stuck as WaitCursor.
+                    QApplication.restoreOverrideCursor()
+                    error = ('<p>ERROR: could not execute command: '
+                             f'{html.escape(str(e))}</p>')
+                    self.finish_text.setText(error + self.finish_text_failed)
+                    print(error)
+                    self.one_shot = False
+                    self.button(
+                        QWizard.WizardButton.CancelButton).setEnabled(False)
+                    return -1
                 QApplication.restoreOverrideCursor()
 
                 mypath = __file__
