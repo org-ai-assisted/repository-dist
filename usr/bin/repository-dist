@@ -414,7 +414,7 @@ Signed-By: /usr/share/keyrings/derivative.asc
 " | sponge -a -- "${sources_file}" >/dev/null
     fi
 
-    cat -- "${sources_file}"
+    stcat -- "${sources_file}"
     log notice "'${BASH_SOURCE[0]}': Done."
 }
 
