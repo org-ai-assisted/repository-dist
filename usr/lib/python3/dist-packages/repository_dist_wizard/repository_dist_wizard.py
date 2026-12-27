@@ -185,7 +185,15 @@ class RepositoryDistWizard(QWizard):
             elif self.disable_button.isChecked():
                 if self.one_shot:
                     command = ['pkexec', 'repository-dist', '--disable']
-                    exit_code = subprocess.call(command)
+                    try:
+                        exit_code = subprocess.call(command)
+                    except OSError as e:
+                        error = ('<p>ERROR: could not execute command: '
+                                 f'{html.escape(str(e))}</p>')
+                        self.finish_text.setText(error + self.finish_text_failed)
+                        print(error)
+                        self.one_shot = False
+                        return self.currentId() + 2
                     mypath = __file__
 
                     if exit_code == 0:
