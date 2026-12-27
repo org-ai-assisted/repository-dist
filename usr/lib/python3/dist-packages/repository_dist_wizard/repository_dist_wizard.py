@@ -8,12 +8,22 @@ import sys
 import signal
 import subprocess
 import shutil
+import html
 
 try:
-    from PyQt5 import QtCore, QtGui
-    from PyQt5.QtCore import Qt
-    from PyQt5.QtGui import QCursor
-    from PyQt5.QtWidgets import *
+    from PyQt6 import QtCore, QtGui
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtGui import QCursor
+    from PyQt6.QtWidgets import (
+        QApplication,
+        QGroupBox,
+        QLabel,
+        QMessageBox,
+        QRadioButton,
+        QVBoxLayout,
+        QWizard,
+        QWizardPage,
+    )
 except ImportError as e:
     print("""ERROR: Missing dependencies. To be able to use repository-dist-wizard, you need to have the repository-dist-wizard package installed.
 To install, run:
@@ -25,8 +35,7 @@ repository-dist""")
     sys.exit(1)
 
 import os
-import inspect
-import yaml
+import yaml  # type: ignore[import-untyped]
 
 from guimessages.translations import _translations
 from guimessages.check_display import exit_if_no_gui
@@ -57,14 +66,14 @@ class RepositoryDistWizard(QWizard):
         # Set a transparent (default dialog) background for the widget.
         palette = QtGui.QPalette()
         brush = QtGui.QBrush(QtGui.QColor(255, 255, 255, 0))
-        brush.setStyle(QtCore.Qt.SolidPattern)
-        palette.setBrush(QtGui.QPalette.Active, QtGui.QPalette.Base, brush)
+        brush.setStyle(QtCore.Qt.BrushStyle.SolidPattern)
+        palette.setBrush(QtGui.QPalette.ColorGroup.Active, QtGui.QPalette.ColorRole.Base, brush)
         brush = QtGui.QBrush(QtGui.QColor(255, 255, 255, 0))
-        brush.setStyle(QtCore.Qt.SolidPattern)
-        palette.setBrush(QtGui.QPalette.Inactive, QtGui.QPalette.Base, brush)
+        brush.setStyle(QtCore.Qt.BrushStyle.SolidPattern)
+        palette.setBrush(QtGui.QPalette.ColorGroup.Inactive, QtGui.QPalette.ColorRole.Base, brush)
         brush = QtGui.QBrush(QtGui.QColor(244, 244, 244))
-        brush.setStyle(QtCore.Qt.SolidPattern)
-        palette.setBrush(QtGui.QPalette.Disabled, QtGui.QPalette.Base, brush)
+        brush.setStyle(QtCore.Qt.BrushStyle.SolidPattern)
+        palette.setBrush(QtGui.QPalette.ColorGroup.Disabled, QtGui.QPalette.ColorRole.Base, brush)
         self.setPalette(palette)
 
         self.page_enable = QWizardPage()
@@ -101,8 +110,9 @@ class RepositoryDistWizard(QWizard):
         self.enable_group_layout.addWidget(self.disable_button)
         self.enable_group.setLayout(self.enable_group_layout)
         self.page_enable.setLayout(self.page_enable_layout)
-        self.enable_text.setAlignment(QtCore.Qt.AlignLeading|QtCore.Qt.AlignLeft|QtCore.Qt.AlignTop)
+        self.enable_text.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeading|QtCore.Qt.AlignmentFlag.AlignLeft|QtCore.Qt.AlignmentFlag.AlignTop)
         self.enable_text.setWordWrap(True)
+        self.enable_text.setTextFormat(Qt.TextFormat.RichText)
         self.enable_button.setChecked(True)
         self.addPage(self.page_enable)
 
@@ -115,15 +125,17 @@ class RepositoryDistWizard(QWizard):
         self.repo_group_layout.addWidget(self.repo4)
         self.repo_group.setLayout(self.repo_group_layout)
         self.page_repos.setLayout(self.page_repos_layout)
-        self.repo_text.setAlignment(QtCore.Qt.AlignLeading|QtCore.Qt.AlignLeft|QtCore.Qt.AlignTop)
+        self.repo_text.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeading|QtCore.Qt.AlignmentFlag.AlignLeft|QtCore.Qt.AlignmentFlag.AlignTop)
         self.repo_text.setWordWrap(True)
+        self.repo_text.setTextFormat(Qt.TextFormat.RichText)
         self.repo1.setChecked(True)
         self.addPage(self.page_repos)
 
         self.page_finish_layout.addWidget(self.finish_text)
         self.page_finish.setLayout(self.page_finish_layout)
-        self.finish_text.setAlignment(QtCore.Qt.AlignLeading|QtCore.Qt.AlignLeft|QtCore.Qt.AlignTop)
+        self.finish_text.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeading|QtCore.Qt.AlignmentFlag.AlignLeft|QtCore.Qt.AlignmentFlag.AlignTop)
         self.finish_text.setWordWrap(True)
+        self.finish_text.setTextFormat(Qt.TextFormat.RichText)
         self.addPage(self.page_finish)
 
         try:
@@ -156,11 +168,11 @@ class RepositoryDistWizard(QWizard):
         self.repo3.setText(project + " Testers Repository")
         self.repo4.setText(project + " Developers Repository")
 
-        self.button(QWizard.BackButton).clicked.connect(self.BackButton_clicked)
+        self.button(QWizard.WizardButton.BackButton).clicked.connect(self.BackButton_clicked)
 
     """ re-arm command. """
     def BackButton_clicked(self):
-        self.button(QWizard.CancelButton).setEnabled(True)
+        self.button(QWizard.WizardButton.CancelButton).setEnabled(True)
         if not self.one_shot:
             self.one_shot = True
 
@@ -173,8 +185,16 @@ class RepositoryDistWizard(QWizard):
             elif self.disable_button.isChecked():
                 if self.one_shot:
                     command = ['pkexec', 'repository-dist', '--disable']
-                    exit_code = subprocess.call(command)
-                    mypath = inspect.getfile(inspect.currentframe())
+                    try:
+                        exit_code = subprocess.call(command)
+                    except OSError as e:
+                        error = ('<p>ERROR: could not execute command: '
+                                 f'{html.escape(str(e))}</p>')
+                        self.finish_text.setText(error + self.finish_text_failed)
+                        print(error)
+                        self.one_shot = False
+                        return self.currentId() + 2
+                    mypath = __file__
 
                     if exit_code == 0:
                         self.finish_text.setText(self.finish_text_disabled)
@@ -184,7 +204,7 @@ class RepositoryDistWizard(QWizard):
                         if exit_code == 126:
                             error = '<p>ERROR: Authorization failed.</p>'
                         else:
-                            error = '<p>ERROR %s: exit code of \"%s\" was %s.</p>' % ( mypath, ' '.join(command), exit_code )
+                            error = '<p>ERROR %s: exit code of \"%s\" was %s.</p>' % ( html.escape(mypath), html.escape(' '.join(command)), html.escape(str(exit_code)) )
                         finish_text_failed =  error + self.finish_text_failed
                         self.finish_text.setText(finish_text_failed)
                         message = error
@@ -213,15 +233,26 @@ class RepositoryDistWizard(QWizard):
             if self.one_shot:
                 command = ['pkexec', 'repository-dist', '--enable', "--repository", repository]
 
-                QApplication.setOverrideCursor(QCursor(Qt.WaitCursor))
+                QApplication.setOverrideCursor(QCursor(Qt.CursorShape.WaitCursor))
                 try:
                     exit_code = subprocess.call(command)
                 except OSError as e:
-                    self.finish_text.setText(f"<p>Error executing command: {e}</p>")
-                    return self.currentId() + 1
+                    ## Mirror the non-zero-exit handling below: restore the wait
+                    ## cursor, show the failure, stop re-running, and finish
+                    ## (return -1). Returning currentId()+1 pointed at a
+                    ## nonexistent page 3 and left the cursor stuck as WaitCursor.
+                    QApplication.restoreOverrideCursor()
+                    error = ('<p>ERROR: could not execute command: '
+                             f'{html.escape(str(e))}</p>')
+                    self.finish_text.setText(error + self.finish_text_failed)
+                    print(error)
+                    self.one_shot = False
+                    self.button(
+                        QWizard.WizardButton.CancelButton).setEnabled(False)
+                    return -1
                 QApplication.restoreOverrideCursor()
 
-                mypath = inspect.getfile(inspect.currentframe())
+                mypath = __file__
 
                 if exit_code == 0:
                     self.finish_text.setText(self.finish_text_enabled)
@@ -231,7 +262,7 @@ class RepositoryDistWizard(QWizard):
                     if exit_code == 126:
                         error = '<p>ERROR: Authorization failed.</p>'
                     else:
-                        error = '<p>ERROR %s: exit code of \"%s\" was %s.</p>' % ( mypath, ' '.join(command), exit_code )
+                        error = '<p>ERROR %s: exit code of \"%s\" was %s.</p>' % ( html.escape(mypath), html.escape(' '.join(command)), html.escape(str(exit_code)) )
                     finish_text_failed =  error + self.finish_text_failed
                     self.finish_text.setText(finish_text_failed)
                     message = error
@@ -239,7 +270,7 @@ class RepositoryDistWizard(QWizard):
                 print(message)
                 self.one_shot = False
 
-            self.button(QWizard.CancelButton).setEnabled(False)
+            self.button(QWizard.WizardButton.CancelButton).setEnabled(False)
             return -1
         else:
             return -1
@@ -291,7 +322,7 @@ def main():
 
     if os.geteuid() == 0:
         box = QMessageBox()
-        box.setIcon(QMessageBox.Critical)
+        box.setIcon(QMessageBox.Icon.Critical)
         box.setWindowTitle(window_title + " - Execution Error")
         text = (
             "Do not run this application with 'sudo' or as 'root'!\n\n"
@@ -299,12 +330,12 @@ def main():
         )
         print("ERROR: " + text)
         box.setText(text)
-        box.exec_()
+        box.exec()
         sys.exit(1)
 
     if not shutil.which("pkexec"):
         box = QMessageBox()
-        box.setIcon(QMessageBox.Critical)
+        box.setIcon(QMessageBox.Icon.Critical)
         box.setWindowTitle(window_title + " - Execution Error")
         text = (
              "'pkexec' unavailable.\n\n"
@@ -312,14 +343,14 @@ def main():
         )
         print("ERROR: " + text)
         box.setText(text)
-        box.exec_()
+        box.exec()
         sys.exit(1)
 
     ## See also:
     ## /usr/share/polkit-1/actions/com.kicksecure.repository-dist.policy
     if not is_pkexec_functional_simple():
         box = QMessageBox()
-        box.setIcon(QMessageBox.Critical)
+        box.setIcon(QMessageBox.Icon.Critical)
         box.setWindowTitle(window_title + " - Authentication Error #1")
         text = (
             "Authentication via pkexec failed or timed out.\n\n"
@@ -330,7 +361,7 @@ def main():
         )
         print("ERROR: " + text)
         box.setText(text)
-        box.exec_()
+        box.exec()
         sys.exit(1)
 
 
@@ -346,7 +377,7 @@ def main():
     """
     if not is_pkexec_functional_advanced():
         box = QMessageBox()
-        box.setIcon(QMessageBox.Critical)
+        box.setIcon(QMessageBox.Icon.Critical)
         box.setWindowTitle(window_title + " - Authentication Error #2")
         text=(
             "Authentication via pkexec failed or timed out.\n\n"
@@ -357,11 +388,11 @@ def main():
         )
         print("ERROR: " + text)
         box.setText(text)
-        box.exec_()
+        box.exec()
         sys.exit(1)
 
     wizard = RepositoryDistWizard()
-    wizard.exec_()
+    wizard.exec()
 
     sys.exit(0)
 

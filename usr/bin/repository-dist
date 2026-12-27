@@ -3,35 +3,40 @@
 ## Copyright (C) 2012 - 2025 ENCRYPTED SUPPORT LLC <adrelanos@whonix.org>
 ## See the file COPYING for copying conditions.
 
-#set -x
-set -o nounset
 set -o errexit
+set -o nounset
 set -o pipefail
 set -o errtrace
+shopt -s inherit_errexit
+shopt -s shift_verbose
+export LC_ALL=C
 
-SCRIPTNAME="$(basename "$BASH_SOURCE")"
+SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 
-source /usr/libexec/helper-scripts/log_run_die.sh
+# shellcheck source=../../../helper-scripts/usr/libexec/helper-scripts/log_run_die.sh
+source "${HELPER_SCRIPTS_PATH:-}"/usr/libexec/helper-scripts/log_run_die.sh
+# shellcheck source=../../../helper-scripts/usr/libexec/helper-scripts/has.bsh
+source "${HELPER_SCRIPTS_PATH:-}"/usr/libexec/helper-scripts/has.bsh
 
 error_handler() {
    local exit_code="$?"
 
    local MSG="
-${bold}${red}###############################################################################${nocolor}
-## ${bold}$SCRIPTNAME script bug.${nocolor}
-## ${red}Please report this bug!${nocolor}
+###############################################################################
+## ${SCRIPTNAME} script bug.
+## Please report this bug!
 ##
-## ${yellow}BASH_COMMAND:${nocolor} '$BASH_COMMAND'
-## ${yellow}exit_code:${nocolor} '$exit_code'
+## BASH_COMMAND: '${BASH_COMMAND}'
+## exit_code: '${exit_code}'
 ##
-## ${cyan}For debugging run:${nocolor}
+## For debugging run:
 ##
-## ${bold}$SCRIPTNAME --verbose${nocolor}
+## ${SCRIPTNAME} --verbose
 ##
-## ${green}Clean the output and submit to developers.${nocolor}
-${bold}${red}###############################################################################${nocolor}
+## Clean the output and submit to developers.
+###############################################################################
 "
-   log bug "$MSG"
+   log bug "${MSG}"
    exit 1
 }
 
@@ -57,45 +62,45 @@ root_check() {
 }
 
 sanity_tests() {
-   command -v id >/dev/null
+   has id
 }
 
 usage() {
    get_codename_default
-   log notice "${bold}${cyan}Usage:${nocolor} ${0##*/} [OPTIONS]
+   log notice "Usage: ${0##*/} [OPTIONS]
 Options:
-  ${yellow}-h, --help${nocolor}           print this help message
-  ${yellow}-v, --verbose${nocolor}        increase verbosity
+  -h, --help           print this help message
+  -v, --verbose        increase verbosity
 
-  ${green}-e, --enable${nocolor}         enables derivative distribution repository
-  ${red}-d, --disable${nocolor}        remove '$sources_file_derivative'
+  -e, --enable         enables derivative distribution repository
+  -d, --disable        remove '${sources_file_derivative}'
 
-  ${blue}-r, --repository${nocolor}     set the suite, values: stable, stable-proposed-updates, testers, developers
-  ${blue}-t, --transport${nocolor}      set the transport, values: plain-tls, plain-tls-tor (default), onion, onion-tls (discouraged)
+  -r, --repository     set the suite, values: stable, stable-proposed-updates, testers, developers
+  -t, --transport      set the transport, values: plain-tls, plain-tls-tor (default), onion, onion-tls (discouraged)
 
-${bold}Advanced options:${nocolor}
-  ${magenta}-c, --codename${nocolor}       set the codename
+Advanced options:
+  -c, --codename       set the codename
 
-${bold}Transport assignment:${nocolor}
-  ${cyan}plain-tls:${nocolor}           https://DOMAIN.org
-  ${cyan}plain-tls-tor:${nocolor}       tor+https://DOMAIN.org
-  ${cyan}onion:${nocolor}               tor+http://DOMAIN.onion
-  ${cyan}onion-tls:${nocolor}           tor+https://DOMAIN.onion
+Transport assignment:
+  plain-tls:           https://DOMAIN.org
+  plain-tls-tor:       tor+https://DOMAIN.org
+  onion:               tor+http://DOMAIN.onion
+  onion-tls:           tor+https://DOMAIN.onion
 
-${bold}Examples:${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --repository stable${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --repository stable-proposed-updates${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --repository testers${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --repository developers${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --verbose --repository stable${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --codename $codename_default_stable${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --transport onion${nocolor}
-  ${green}sudo $SCRIPTNAME --enable --transport onion --repository testers${nocolor}
-  ${red}sudo $SCRIPTNAME --disable${nocolor}
-  ${red}sudo $SCRIPTNAME --disable --verbose${nocolor}
+Examples:
+  sudo ${SCRIPTNAME} --enable --repository stable
+  sudo ${SCRIPTNAME} --enable --repository stable-proposed-updates
+  sudo ${SCRIPTNAME} --enable --repository testers
+  sudo ${SCRIPTNAME} --enable --repository developers
+  sudo ${SCRIPTNAME} --enable --verbose --repository stable
+  sudo ${SCRIPTNAME} --enable --codename ${codename_default_stable}
+  sudo ${SCRIPTNAME} --enable --transport onion
+  sudo ${SCRIPTNAME} --enable --transport onion --repository testers
+  sudo ${SCRIPTNAME} --disable
+  sudo ${SCRIPTNAME} --disable --verbose
 
-${bold}See also:${nocolor}
-  ${underline}man $SCRIPTNAME${nounderline}"
+See also:
+  man ${SCRIPTNAME}"
    exit "${1:-1}"
 }
 
@@ -112,13 +117,11 @@ parse_cmd_options() {
                usage 0
                ;;
            -v | --verbose)
-               log notice "'$BASH_SOURCE': verbose output..."
+               log notice "'${BASH_SOURCE[0]}': verbose output..."
                set -x
-               VERBOSE="1"
                shift
                ;;
            -e | --enable)
-               enable="1"
                shift
                ;;
            -d | --disable)
@@ -135,7 +138,7 @@ parse_cmd_options() {
                ;;
            -r | --repository)
                repository="${2:-}"
-               case "$repository" in
+               case "${repository}" in
                   stable|stable-proposed-updates|testers|developers)
                      ;;
                   *)
@@ -176,7 +179,7 @@ parse_cmd_options() {
                break
                ;;
            -*)
-               log error "$BASH_SOURCE': unknown option: '$1'"
+               log error "${BASH_SOURCE[0]}': unknown option: '$1'"
                exit 1
                ;;
            "")
@@ -215,7 +218,7 @@ get_codename_default() {
       codename_default_stable="${codename_default_stable//[[:space:]]}"
 
       if [ -z "${codename_default_stable:-}" ]; then
-         log error "codename auto detection failed! Please manually set ${underline}--codename${nounderline}."
+         log error "codename auto detection failed! Please manually set --codename."
          exit 1
       fi
    fi
@@ -227,11 +230,21 @@ parse_variables() {
    if [ -z "${codename:-}" ]; then
       get_codename_default
       case "${repository:-}" in
-         stable) codename="${codename_default_stable:-}";;
-         stable-proposed-updates) codename="${codename_default_stable}-proposed-updates";;
-         testers) codename="${codename_default_stable}-testers";;
-         developers) codename="${codename_default_stable}-developers";;
-         "") codename="${codename_default_stable:-}";;
+         stable)
+            codename="${codename_default_stable:-}"
+            ;;
+         stable-proposed-updates)
+            codename="${codename_default_stable}-proposed-updates"
+            ;;
+         testers)
+            codename="${codename_default_stable}-testers"
+            ;;
+         developers)
+            codename="${codename_default_stable}-developers"
+            ;;
+         "")
+            codename="${codename_default_stable:-}"
+            ;;
       esac
    fi
 
@@ -240,23 +253,26 @@ parse_variables() {
 
    codename="${codename//[[:space:]]}"
 
-   if [ ! "$codename_old" = "${codename:-}" ]; then
-      log notice "Removed white spaces from codename ${underline}$codename_old${nounderline} and set to codename ${underline}$codename${nounderline}."
+   if [ ! "${codename_old}" = "${codename:-}" ]; then
+      log notice "Removed white spaces from codename ${codename_old} and set to codename ${codename}."
    fi
 }
 
 disable_or_create() {
    if [ "${disable:-}" = "1" ]; then
-      if [ -f "$sources_file_derivative" ]; then
-         log notice "'$BASH_SOURCE': Deleting derivative APT repository '${underline}$sources_file_derivative${nounderline}'..."
-         rm --force --verbose -- "$sources_file_derivative"
+      if [ -f "${sources_file_derivative}" ]; then
+         log notice "'${BASH_SOURCE[0]}': Deleting derivative APT repository '${sources_file_derivative}'..."
+         safe-rm --force --verbose -- "${sources_file_derivative}"
          ## Deletion of /usr/share/keyrings/derivative.asc is unnecessary, see:
          ## https://www.kicksecure.com/wiki/Dev/APT
          ## Sanity test.
-         ! test -f "$sources_file_derivative"
-         log notice "'$BASH_SOURCE': Done."
+         if test -f "${sources_file_derivative}"; then
+            log error "Could not delete '${sources_file_derivative}'."
+            exit 1
+         fi
+         log notice "'${BASH_SOURCE[0]}': Done."
       else
-         log notice "'$BASH_SOURCE': '${underline}$sources_file_derivative${nounderline}' does not exist, ok."
+         log notice "'${BASH_SOURCE[0]}': '${sources_file_derivative}' does not exist, ok."
       fi
       mkdir -p /var/cache/setup-dist/status-files || true
       touch /var/cache/setup-dist/status-files/repository-dist.done || true
@@ -270,15 +286,20 @@ disable_or_create() {
    ## to avoid repetitive verbose deletion message.
    if test -f /etc/apt/sources.list.d/derivative.list; then
       ## Remove legacy .list file, this is no longer used as of Kicksecure 18.
-      rm --force --verbose -- /etc/apt/sources.list.d/derivative.list
+      safe-rm --force --verbose -- /etc/apt/sources.list.d/derivative.list
+      ## safe-rm skips a protected file without an error.
+      if test -f /etc/apt/sources.list.d/derivative.list; then
+         log error "Could not delete '/etc/apt/sources.list.d/derivative.list'."
+         exit 1
+      fi
    fi
 }
 
 sources_generator() {
-    if printf "%s" "${codename:-}" | grep --quiet --ignore-case -- "n/a" ; then
-        log error "Autodetected codename '${underline}$codename${nounderline}' is invalid!"
+    if [[ "${codename,,}" = *n/a* ]]; then
+        log error "Autodetected codename '${codename}' is invalid!"
         log error "Please set codename explicitly using:"
-        log error "${underline}--codename${nounderline}"
+        log error "--codename"
         exit 1
     fi
 
@@ -287,7 +308,7 @@ sources_generator() {
     kicksecure_url_onion="deb.w5j6stm77zs6652pgsij4awcjeel3eco7kvipheu6mtr623eyyehj4yd.onion"
     kicksecure_url_plain="deb.kicksecure.com"
 
-    sources_file="$sources_file_derivative"
+    sources_file="${sources_file_derivative}"
 
     ## syntax is prefixing with 'tor+http(s)' for uniformity
     ## although 'http(s)+tor' also works.
@@ -321,23 +342,23 @@ sources_generator() {
 
     sq cert lint --cert-file "/usr/share/keyrings/derivative.asc" &>/dev/null
 
-    log notice "'$BASH_SOURCE': Using distribution '${underline}$codename${nounderline}' (version of derivative) as apt repository."
-    log notice "'$BASH_SOURCE': Creating '${underline}$sources_file${nounderline}'..."
+    log notice "'${BASH_SOURCE[0]}': Using distribution '${codename}' (version of derivative) as apt repository."
+    log notice "'${BASH_SOURCE[0]}': Creating '${sources_file}'..."
 
     printf "%s" "\
 ## Copyright (C) 2012 - 2025 ENCRYPTED SUPPORT LLC <adrelanos@whonix.org>
 ## See the file COPYING for copying conditions.
 
-## $sources_file_derivative
+## ${sources_file_derivative}
 
-## This file has been automatically created by $SCRIPTNAME.
+## This file has been automatically created by ${SCRIPTNAME}.
 ## If you make manual changes to it, your changes will be lost the next time
-## you run the $SCRIPTNAME tool.
-## You can conveniently manage this file using the $SCRIPTNAME tool.
+## you run the ${SCRIPTNAME} tool.
+## You can conveniently manage this file using the ${SCRIPTNAME} tool.
 ## For any modifications (delete this file, use the stable version, use the testers'
-## version, or use the developers' version), please use the $SCRIPTNAME tool.
+## version, or use the developers' version), please use the ${SCRIPTNAME} tool.
 ## Run:
-##    sudo $SCRIPTNAME --help
+##    sudo ${SCRIPTNAME} --help
 ## Leaving the source line disabled by default to save time during updates.
 ## These are not useful anyway, since it's better to get the source code from
 ## the git repository.
@@ -345,8 +366,8 @@ sources_generator() {
 #### ENABLED KICKSECURE SOURCES ####
 
 Types: deb
-URIs: $kicksecure_repo
-Suites: $codename
+URIs: ${kicksecure_repo}
+Suites: ${codename}
 Components: main contrib non-free
 Enabled: yes
 Signed-By: /usr/share/keyrings/derivative.asc
@@ -354,19 +375,19 @@ Signed-By: /usr/share/keyrings/derivative.asc
 #### DISABLED BY DEFAULT KICKSECURE SOURCES ####
 
 Types: deb-src
-URIs: $kicksecure_repo
-Suites: $codename
+URIs: ${kicksecure_repo}
+Suites: ${codename}
 Components: main contrib non-free
 Enabled: no
 Signed-By: /usr/share/keyrings/derivative.asc
 
 Types: deb deb-src
-URIs: tor+http://$kicksecure_url_onion
-Suites: $codename
+URIs: tor+http://${kicksecure_url_onion}
+Suites: ${codename}
 Components: main contrib non-free
 Enabled: no
 Signed-By: /usr/share/keyrings/derivative.asc
-" | sponge -- "$sources_file" >/dev/null
+" | sponge -- "${sources_file}" >/dev/null
 
     if test -f /usr/share/whonix/marker; then
         printf "%s" "\
@@ -374,8 +395,8 @@ Signed-By: /usr/share/keyrings/derivative.asc
 #### ENABLED WHONIX SOURCES ####
 
 Types: deb
-URIs: $whonix_repo
-Suites: $codename
+URIs: ${whonix_repo}
+Suites: ${codename}
 Components: main contrib non-free
 Enabled: yes
 Signed-By: /usr/share/keyrings/derivative.asc
@@ -383,23 +404,23 @@ Signed-By: /usr/share/keyrings/derivative.asc
 #### DISABLED BY DEFAULT WHONIX SOURCES ####
 
 Types: deb-src
-URIs: $whonix_repo
-Suites: $codename
+URIs: ${whonix_repo}
+Suites: ${codename}
 Components: main contrib non-free
 Enabled: no
 Signed-By: /usr/share/keyrings/derivative.asc
 
 Types: deb deb-src
-URIs: tor+http://$whonix_url_onion
-Suites: $codename
+URIs: tor+http://${whonix_url_onion}
+Suites: ${codename}
 Components: main contrib non-free
 Enabled: no
 Signed-By: /usr/share/keyrings/derivative.asc
-" | sponge -a -- "$sources_file" >/dev/null
+" | sponge -a -- "${sources_file}" >/dev/null
     fi
 
-    cat -- "$sources_file"
-    log notice "'$BASH_SOURCE': Done."
+    NO_COLOR=1 stcat -- "${sources_file}"
+    log notice "'${BASH_SOURCE[0]}': Done."
 }
 
 main_function() {
