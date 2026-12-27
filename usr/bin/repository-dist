@@ -287,6 +287,11 @@ disable_or_create() {
    if test -f /etc/apt/sources.list.d/derivative.list; then
       ## Remove legacy .list file, this is no longer used as of Kicksecure 18.
       safe-rm --force --verbose -- /etc/apt/sources.list.d/derivative.list
+      ## safe-rm skips a protected file without an error.
+      if test -f /etc/apt/sources.list.d/derivative.list; then
+         log error "Could not delete '/etc/apt/sources.list.d/derivative.list'."
+         exit 1
+      fi
    fi
 }
 
